@@ -21,14 +21,14 @@ pub fn build(b: *std.Build) !void {
         .@"use-slurmfull" = true,
     });
 
-    const yazap_dep = b.dependency("yazap", .{});
+    const cli_dep = b.dependency("cli", .{});
 
     const yaml_dep = b.dependency("yaml", .{
         .target = target,
         .optimize = optimize,
     });
 
-    exe.root_module.addImport("yazap", yazap_dep.module("yazap"));
+    exe.root_module.addImport("cli", cli_dep.module("cli"));
     exe.root_module.addImport("yaml", yaml_dep.module("yaml"));
     exe.root_module.addImport("slurm", slurm_dep.module("slurm"));
 

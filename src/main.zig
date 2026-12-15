@@ -20,7 +20,7 @@ const std = @import("std");
 const slurm = @import("slurm");
 const passwd = @import("passwd.zig");
 const Config = @import("Config.zig");
-const Args = @import("Args.zig");
+const cli = @import("cli.zig");
 const sync = @import("sync.zig");
 const log = std.log.scoped(.main);
 
@@ -37,7 +37,7 @@ pub const Runtime = struct {
     local_users: passwd.Entries = .empty,
     slurm_users: []const *slurm.db.User = &.{},
     slurm_accounts: []const *slurm.db.Account = &.{},
-    args: Args = .{},
+    args: cli.Arguments = .{},
     config: Config = .{ .cluster = "UNKNOWN" },
     mail_message: std.ArrayListUnmanaged(u8) = .empty,
     change_attempted: bool = false,
@@ -50,10 +50,7 @@ pub const Runtime = struct {
         slurm_tres_list: *slurm.db.List(*slurm.db.TrackableResource) = undefined,
     } = .{},
 
-    pub fn init(allocator: std.mem.Allocator) !void {
-        rt.allocator = allocator;
-        rt.args = try .parse(rt.allocator);
-
+    pub fn init() !void {
         if (rt.args.config_path) |config_path| {
             rt.config = try Config.parse(rt.allocator, config_path);
         }
@@ -106,10 +103,15 @@ pub const Runtime = struct {
 
 pub fn main() !void {
     var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
-    const allocator = arena.allocator();
     defer arena.deinit();
 
-    try Runtime.init(allocator);
+    rt.allocator = arena.allocator();
+
+    return cli.run(rt.allocator, &rt.args, run);
+}
+
+pub fn run() !void {
+    try Runtime.init();
     defer rt.deinit();
 
     if (rt.args.dry_run) {
