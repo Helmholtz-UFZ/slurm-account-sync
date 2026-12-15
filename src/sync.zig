@@ -231,7 +231,7 @@ fn deleteOldUserAssociations() void {
 }
 
 fn addAccount(name: [:0]const u8, parent: [:0]const u8) void {
-    var acct_list: *SlurmList(*Account) = .initWithDestroyFunc(null);
+    var acct_list: *SlurmList(*Account) = .initNoDestroyItems();
     defer acct_list.deinit();
 
     var account: Account = .{
@@ -257,11 +257,11 @@ fn deleteAccount(account: [:0]const u8) void {
         .acct_list = slurm.db.list.fromCStr(&[_][:0]const u8{account}),
     };
 
-    const filter: Account.Filter = .{
+    var filter: Account.Filter = .{
         .assoc_cond = &assoc_filter,
     };
 
-    _ = slurm.db.account.remove(rt.db_conn, filter) catch |err| {
+    _ = slurm.db.account.remove(rt.db_conn, &filter) catch |err| {
         const err_entry = slurm.err.toEntry(err);
         log.err("Cannot delete Account: {s}", .{account});
         log.err("The error was: ", .{});
@@ -333,7 +333,7 @@ fn parseTresList(list: ?[]const []const u8) ?[*:0]const u8 {
 }
 
 fn addAssociation(assoc: *Association) void {
-    var assoc_list: *SlurmList(*Association) = .initWithDestroyFunc(null);
+    var assoc_list: *SlurmList(*Association) = .initNoDestroyItems();
     defer assoc_list.deinit();
 
     const is_user_assoc = assoc.user != null;
@@ -391,7 +391,7 @@ fn addAssociation(assoc: *Association) void {
 fn addUser(user: *passwd.User) void {
     addAccount(user.account, user.parent_account);
 
-    var user_list: *SlurmList(*User) = .initWithDestroyFunc(null);
+    var user_list: *SlurmList(*User) = .initNoDestroyItems();
     defer user_list.deinit();
 
     var slurm_user: User = .{

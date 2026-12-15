@@ -79,17 +79,17 @@ pub const Runtime = struct {
         rt.private.slurm_users_list = try slurm.db.user.load(rt.db_conn, .{
             .with_assocs = 1,
         });
-        rt.slurm_users = try rt.private.slurm_users_list.constSlice(rt.allocator);
+        rt.slurm_users = try rt.private.slurm_users_list.toSlice(rt.allocator);
 
         rt.private.slurm_accounts_list = try slurm.db.account.load(rt.db_conn, .{
             .flags = .{
                 .with_assocs = true,
             },
         });
-        rt.slurm_accounts = try rt.private.slurm_accounts_list.constSlice(rt.allocator);
+        rt.slurm_accounts = try rt.private.slurm_accounts_list.toSlice(rt.allocator);
 
         rt.private.slurm_tres_list = try slurm.db.tres.load(rt.db_conn, .{});
-        rt.tres = try rt.private.slurm_tres_list.constSlice(rt.allocator);
+        rt.tres = try rt.private.slurm_tres_list.toSlice(rt.allocator);
     }
 
     pub fn deinit(self: *Runtime) void {
@@ -120,7 +120,7 @@ pub fn run() !void {
 
     if (rt.config.limits) |limits| {
         log.info(
-            "Current Limits:\n{s}",
+            "Current Limits:\n{f}",
             .{std.json.fmt(limits, .{
                 .whitespace = .indent_4,
                 .emit_null_optional_fields = false,
@@ -149,17 +149,20 @@ fn sendMail() !void {
 
     try mail.spawn();
     const stdin = mail.stdin.?;
-    const writer = stdin.writer();
+
+    var buf: [128]u8 = undefined;
+    var writer = stdin.writer(&buf);
 
     if (mail_opts.from) |from| {
-        try writer.print("From: {s}\n", .{from});
+        try writer.interface.print("From: {s}\n", .{from});
     }
-    try writer.print("To: {s}\n", .{mail_opts.to});
+    try writer.interface.print("To: {s}\n", .{mail_opts.to});
 
     const subject_prefix = if (rt.args.dry_run) "[DRY-RUN] " else "";
-    try writer.print("Subject: {s}{s}\n\n", .{ subject_prefix, mail_opts.subject });
+    try writer.interface.print("Subject: {s}{s}\n\n", .{ subject_prefix, mail_opts.subject });
 
-    try writer.writeAll(rt.mail_message.items);
+    try writer.interface.writeAll(rt.mail_message.items);
+    try writer.interface.flush();
 
     log.info("Sending mail to {s}", .{mail_opts.to});
 

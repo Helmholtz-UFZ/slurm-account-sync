@@ -1,7 +1,7 @@
 .{
     .name = .slurm_account_sync,
     .version = "0.9.0",
-    .minimum_zig_version = "0.14.0",
+    .minimum_zig_version = "0.15.2",
     .fingerprint = 0x675d15839556e624,
     .paths = .{
         "README.md",
@@ -19,7 +19,8 @@
             .hash = "cli-0.10.0-2eKe_5kEAQBeHqKxUHNTGnETzu81rqKWwT1WPt1jXBt0",
         },
         .yaml = .{
-            .path = "vendor/yaml",
+            .url = "https://github.com/kubkon/zig-yaml/archive/refs/tags/0.2.0.tar.gz",
+            .hash = "zig_yaml-0.2.0-C1161pmrAgC_rL9WzjvgNg7HnmyAMwHsG3Sre0F4haPI",
         },
     },
 }
