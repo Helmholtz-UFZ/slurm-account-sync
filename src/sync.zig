@@ -75,6 +75,13 @@ fn findAccount(name: []const u8) ?*Account {
     return null;
 }
 
+fn isAccountAlreadyAdded(name: []const u8) bool {
+    for (rt.accounts_added.items) |account| {
+        if (std.mem.eql(u8, name, account)) return true;
+    }
+    return false;
+}
+
 fn accountInUse(account_name: [:0]const u8, assocs: *SlurmList(*Association)) bool {
     var assoc_iter = assocs.iter();
     defer assoc_iter.deinit();
@@ -132,7 +139,6 @@ fn modifyUser(local_user: *passwd.User, slurm_user: *User) void {
 
     if (!std.mem.eql(u8, local_user.account, def_acct.?)) {
         // department doesn't match, add new assoc
-        // TODO: Check first if the account already exists.
         addAccount(local_user.account, local_user.parent_account);
         addUserAssociation(local_user);
     }
@@ -231,6 +237,8 @@ fn deleteOldUserAssociations() void {
 }
 
 fn addAccount(name: [:0]const u8, parent: [:0]const u8) void {
+    if (isAccountAlreadyAdded(name)) return;
+
     var acct_list: *SlurmList(*Account) = .initNoDestroyItems();
     defer acct_list.deinit();
 
@@ -244,6 +252,8 @@ fn addAccount(name: [:0]const u8, parent: [:0]const u8) void {
         log.err("Failed to add Account: {s}", .{name});
         return;
     };
+
+    rt.accounts_added.append(rt.allocator, name) catch @panic("OOM");
 
     var assoc: Association = .{
         .acct = name,

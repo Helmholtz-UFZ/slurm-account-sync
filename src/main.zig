@@ -43,6 +43,7 @@ pub const Runtime = struct {
     change_attempted: bool = false,
     cluster: [:0]const u8 = undefined,
     tres: []const *slurm.db.TrackableResource = &.{},
+    accounts_added: std.ArrayListUnmanaged([]const u8) = .empty,
 
     private: struct {
         slurm_accounts_list: *slurm.db.List(*slurm.db.Account) = undefined,
