@@ -142,7 +142,7 @@ fn modifyUser(local_user: *passwd.User, slurm_user: *User) void {
     if (!std.mem.eql(u8, local_user.account, def_acct.?)) {
         // department doesn't match, add new assoc
         addAccount(local_user.account, local_user.parent_account);
-        addUserAssociation(local_user);
+        addAssociation(local_user.name, local_user.account, local_user.parent_account);
     }
 }
 
@@ -256,12 +256,7 @@ fn addAccount(name: [:0]const u8, parent: [:0]const u8) void {
     };
 
     rt.accounts_added.append(rt.allocator, name) catch @panic("OOM");
-
-    var assoc: Association = .{
-        .acct = name,
-        .parent_acct = parent,
-    };
-    addAssociation(&assoc);
+    addAssociation(null, name, parent);
 }
 
 fn deleteAccount(account: [:0]const u8) void {
@@ -344,17 +339,22 @@ fn parseTresList(list: ?[]const []const u8) ?[*:0]const u8 {
     return slice.ptr;
 }
 
-fn addAssociation(assoc: *Association) void {
+fn addAssociation(user: ?[:0]const u8, account: [:0]const u8, parent: [:0]const u8) void {
     var assoc_list: *SlurmList(*Association) = .initNoDestroyItems();
     defer assoc_list.deinit();
 
-    const is_user_assoc = assoc.user != null;
+    const is_user_assoc = user != null;
 
-    assoc.cluster = rt.cluster;
+    var assoc: Association = .{
+        .user = if (user) |u| u else null,
+        .acct = account,
+        .cluster = rt.cluster,
+        .parent_acct = if (!is_user_assoc) parent else null,
+        .is_def = if (is_user_assoc) 1 else 0,
+    };
 
     if (rt.config.limits) |limits| {
         if (is_user_assoc) {
-            assoc.is_def = 1;
             assoc.shares_raw = limits.shares orelse NoValue.u32;
             assoc.max_submit_jobs = limits.max_submit_jobs orelse NoValue.u32;
             assoc.grp_submit_jobs = limits.grp_submit_jobs orelse NoValue.u32;
@@ -381,13 +381,13 @@ fn addAssociation(assoc: *Association) void {
         }
     }
 
-    assoc_list.append(assoc);
+    assoc_list.append(&assoc);
 
-    const assoc_fmt = "User={?s} Account={?s} ({?s})";
+    const assoc_fmt = "User={?s} Account={?s} ({s})";
     const print_args = .{
         if (is_user_assoc) assoc.user else "N/A",
         assoc.acct,
-        assoc.parent_acct,
+        parent,
     };
 
     slurm.db.association.add(rt.db_conn, assoc_list) catch {
@@ -416,7 +416,7 @@ fn addUser(user: *passwd.User) void {
         log.err("slurm.db.user.add() failed for User {s}", .{user.name});
         return;
     };
-    addUserAssociation(user);
+    addAssociation(user.name, user.account, user.parent_account);
 }
 
 fn deleteUser(user: [:0]const u8) void {
@@ -441,13 +441,4 @@ fn deleteUser(user: [:0]const u8) void {
     log.info("  {s}", .{user});
     commitChange();
     rt.change_attempted = true;
-}
-
-fn addUserAssociation(user: *passwd.User) void {
-    var assoc: Association = .{
-        .user = user.name,
-        .acct = user.account,
-        .parent_acct = user.parent_account,
-    };
-    addAssociation(&assoc);
 }
