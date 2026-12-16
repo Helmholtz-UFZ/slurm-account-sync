@@ -79,6 +79,8 @@ fn isAccountAlreadyAdded(name: []const u8) bool {
     for (rt.accounts_added.items) |account| {
         if (std.mem.eql(u8, name, account)) return true;
     }
+
+    if (findAccount(name)) |_| return true;
     return false;
 }
 
